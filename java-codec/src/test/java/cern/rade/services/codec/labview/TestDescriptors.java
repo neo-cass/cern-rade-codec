@@ -4,7 +4,7 @@ import cern.japc.value.BooleanType;
 import cern.japc.value.EnumType;
 import cern.japc.value.MapDescriptor;
 import cern.japc.value.SimpleDescriptor;
-import cern.japc.value.SimpleValueStandardMeaning;
+import cern.japc.value.SimpleValueMeaning;
 import cern.japc.value.Type;
 import cern.japc.value.ValueType;
 
@@ -38,6 +38,11 @@ final class TestDescriptors {
 
         TestMapDescriptor(Map<String, SimpleDescriptor> fields) {
             this.fields = fields;
+        }
+
+        @Override
+        public String getParameterName() {
+            return null;
         }
 
         @Override
@@ -76,6 +81,11 @@ final class TestDescriptors {
         @Override
         public EnumType getEnumType() {
             return enumType;
+        }
+
+        @Override
+        public String getParameterName() {
+            return null;
         }
 
         @Override
@@ -133,31 +143,19 @@ final class TestDescriptors {
             return Double.NaN;
         }
 
-        @Deprecated
-        @Override
-        public boolean isFilterable() {
-            return false;
-        }
-
-        @Deprecated
-        @Override
-        public boolean isDiscrete() {
-            return false;
-        }
-
         @Override
         public int getLength() {
-            return UNDEFINED_DIMENSION;
+            return -1;
         }
 
         @Override
         public int getRowCount() {
-            return UNDEFINED_DIMENSION;
+            return -1;
         }
 
         @Override
         public int getColumnCount() {
-            return UNDEFINED_DIMENSION;
+            return -1;
         }
 
         @Override
@@ -181,7 +179,7 @@ final class TestDescriptors {
         }
 
         @Override
-        public SimpleValueStandardMeaning getStandardMeaning(Object value) {
+        public SimpleValueMeaning getValueMeaning(Object value) {
             return null;
         }
 

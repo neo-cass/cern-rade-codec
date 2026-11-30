@@ -1,14 +1,15 @@
 package cern.rade.services.codec.json;
 
 import cern.rade.services.codec.CodecException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class JSONErrorEncoder {
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper mapper = JsonMapper.builder().build();
 
     private JSONErrorEncoder() {
     }
@@ -28,7 +29,7 @@ public final class JSONErrorEncoder {
         error.put("message", message);
         try {
             return mapper.writeValueAsString(error);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new CodecException("Cannot encode error to JSON", e);
         }
     }

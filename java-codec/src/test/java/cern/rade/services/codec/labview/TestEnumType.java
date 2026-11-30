@@ -2,8 +2,8 @@ package cern.rade.services.codec.labview;
 
 import cern.japc.value.EnumItem;
 import cern.japc.value.EnumType;
-import cern.japc.value.EnumTypeBitSize;
-import cern.japc.value.SimpleValueStandardMeaning;
+import cern.japc.value.EnumRepresentation;
+import cern.japc.value.SimpleValueMeaning;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -51,8 +51,8 @@ final class TestEnumType implements EnumType {
     }
 
     @Override
-    public EnumTypeBitSize getBitSize() {
-        return EnumTypeBitSize.INT;
+    public EnumRepresentation getRepresentation() {
+        return EnumRepresentation.INT;
     }
 
     @Override
@@ -108,21 +108,23 @@ final class TestEnumType implements EnumType {
         public long getCode() {
             return code;
         }
-
-        /** Abstract in the interface (which deprecates it), so it has to be implemented. Not used by the codec. */
-        @Deprecated
-        @Override
-        public String getString() {
-            return symbol;
-        }
-
         @Override
         public String getSymbol() {
             return symbol;
         }
 
         @Override
-        public SimpleValueStandardMeaning getStandardMeaning() {
+        public SimpleValueMeaning getHighMeaning() {
+            return null;
+        }
+
+        @Override
+        public SimpleValueMeaning getLowMeaning() {
+            return null;
+        }
+
+        @Override
+        public SimpleValueMeaning getMeaning() {
             return null;
         }
 
