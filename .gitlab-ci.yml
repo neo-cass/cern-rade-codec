@@ -4,6 +4,8 @@
 # Bump the version in gradle.properties after each release: the template's bump job is disabled.
 variables:
   WORKING_DIR: java-codec
+# bob in this image must match cbng_version in gradle.properties: the default image (cbng-images:latest) applies CBNG 4.
+image: gitlab-registry.cern.ch/acc-co/devops/docker/cbng-images:5.0.0-jdk21
 include:
   - project: 'acc-co/devops/vcs/git-resources'
     file: 'pipeline-configs/single-project-default.yml'
