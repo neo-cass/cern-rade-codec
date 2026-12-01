@@ -1,11 +1,67 @@
-# CBNG standard pipeline (https://gitlab.cern.ch/acc-co/devops/vcs/git-resources) for the project in java-codec:
-# compile and test on every push; the manual Release job on master publishes the version in
-# java-codec/gradle.properties and sets its PRO alias.
-# Bump the version in gradle.properties after each release: the template's bump job is disabled.
+# CBNG release pipeline for the build in java-codec, which applies the CBNG Gradle plugins itself (bob's init script clashes with them),
+# after https://gitlab.cern.ch/acc-co/devops/cbng/examples/cbng-as-gradle-plugins/cbng-full-example.
+# The manual Release job on master publishes the version in java-codec/gradle.properties and sets its PRO alias: bump that version
+# after each release. CBNG authenticates with the job token.
+image: gitlab-registry.cern.ch/acc-co/devops/docker/cbng-images:5.0.0-jdk21
+
 variables:
   WORKING_DIR: java-codec
-# bob in this image must match cbng_version in gradle.properties: the default image (cbng-images:latest) applies CBNG 4.
-image: gitlab-registry.cern.ch/acc-co/devops/docker/cbng-images:5.0.0-jdk21
-include:
-  - project: 'acc-co/devops/vcs/git-resources'
-    file: 'pipeline-configs/single-project-default.yml'
+
+stages:
+  - build
+  - test
+  - publish
+
+default:
+  before_script:
+    - cd "$WORKING_DIR"
+    - chmod +x ./gradlew
+
+Build:
+  stage: build
+  except:
+    - tags
+  script:
+    - ./gradlew build createVersionFile -x test -x javadoc
+    - echo "PROJECT_VERSION=$(cat build/version.txt)" >> dot.env
+  artifacts:
+    reports:
+      dotenv: $WORKING_DIR/dot.env
+
+Test:
+  stage: test
+  except:
+    - tags
+  script:
+    - ./gradlew check
+  artifacts:
+    reports:
+      junit:
+        - $WORKING_DIR/build/test-results/test/*.xml
+
+Release:
+  stage: publish
+  when: manual
+  allow_failure: false
+  only:
+    - master
+  except:
+    - tags
+  script:
+    - ./gradlew releaseOnReleaseServer
+
+Tag code:
+  stage: publish
+  needs: ['Build', 'Release']
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  only:
+    - master
+  except:
+    - tags
+  before_script: []
+  script:
+    - echo "Tagging the code with tag $PROJECT_VERSION"
+  release:
+    name: "Release $PROJECT_VERSION"
+    tag_name: "$PROJECT_VERSION"
+    description: "CBNG release via GitLab CI"
