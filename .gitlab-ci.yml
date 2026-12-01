@@ -1,2 +1,9 @@
+# CBNG standard pipeline (https://gitlab.cern.ch/acc-co/devops/vcs/git-resources) for the project in java-codec:
+# compile and test on every push; the manual Release job on master publishes the version in
+# java-codec/gradle.properties and sets its PRO alias.
+# Bump the version in gradle.properties after each release: the template's bump job is disabled.
+variables:
+  WORKING_DIR: java-codec
 include:
-  - local: '/java-codec/.gitlab-ci-build-jar.yml'
+  - project: 'acc-co/devops/vcs/git-resources'
+    file: 'pipeline-configs/single-project-default.yml'
