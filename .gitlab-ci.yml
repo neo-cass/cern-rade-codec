@@ -1,5 +1,5 @@
 # Not the CBNG standard pipeline: its bob jobs clash with the CBNG plugins this build declares.
-# Release publishes the version in gradle.properties and sets PRO; bump it afterwards.
+# Release uses the version in gradle.properties: bump it after each release.
 image: gitlab-registry.cern.ch/acc-co/devops/docker/cbng-images:5.0.0-jdk21
 
 variables:
