@@ -1,7 +1,5 @@
-# CBNG release pipeline for the build in java-codec, which applies the CBNG Gradle plugins itself (bob's init script clashes with them),
-# after https://gitlab.cern.ch/acc-co/devops/cbng/examples/cbng-as-gradle-plugins/cbng-full-example.
-# The manual Release job on master publishes the version in java-codec/gradle.properties and sets its PRO alias: bump that version
-# after each release. CBNG authenticates with the job token.
+# Not the CBNG standard pipeline: its bob jobs clash with the CBNG plugins this build declares.
+# Release publishes the version in gradle.properties and sets PRO; bump it afterwards.
 image: gitlab-registry.cern.ch/acc-co/devops/docker/cbng-images:5.0.0-jdk21
 
 variables:
