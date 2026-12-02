@@ -18,6 +18,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Creates the {@link LVElement} matching a LabVIEW type descriptor. It is the extension point of the data codec: a
@@ -44,14 +45,14 @@ final class LVElements {
 
     /**
      * @param desc      the LabVIEW type of the element
-     * @param field     the JAPC descriptor of the field holding the element, only consulted for enums and enum sets, may be null
+     * @param field     gives the JAPC descriptor of the field holding the element, only called for enums and enum sets, may give null
      * @param fieldName the LV label of the field, for the error messages
      * @return the element to decode LabVIEW data as a JAPC value.
      * @throws CodecException if the LV type is not supported, or an enum type is needed and the descriptor has none.
      */
-    static LVElement forDecoding(LVTypeDescriptor desc, SimpleDescriptor field, String fieldName) throws CodecException {
+    static LVElement forDecoding(LVTypeDescriptor desc, Supplier<SimpleDescriptor> field, String fieldName) throws CodecException {
         boolean needsEnumType = LVEnumDescriptor.isEnum(desc.getType()) || desc.getType() == LVType.ENUM_SET;
-        return create(desc, needsEnumType ? EnumTypes.require(field, fieldName) : null);
+        return create(desc, needsEnumType ? EnumTypes.require(field.get(), fieldName) : null);
     }
 
     /**

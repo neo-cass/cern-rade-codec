@@ -13,6 +13,8 @@ import cern.rade.services.common.containers.labview.LVTypeDescriptor;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static cern.rade.services.codec.labview.LVTestSupport.decodeData;
 import static cern.rade.services.codec.labview.LVTestSupport.decodeTypeDescriptor;
@@ -81,7 +83,7 @@ class LVEnumTest {
         byte[] data = {0, 1};
         // no descriptor, a simple descriptor without enum type, and a descriptor of a property
         for (ValueDescriptor descriptor : new ValueDescriptor[]{null, TestDescriptors.simple(null), TestDescriptors.property("mode", TestDescriptors.simple(MODE))}) {
-            CodecException e = assertThrows(CodecException.class, () -> LVDataDecoder.decode(ByteBuffer.wrap(data), desc, descriptor));
+            CodecException e = assertThrows(CodecException.class, () -> LVDataDecoder.decode(ByteBuffer.wrap(data), desc, () -> descriptor));
             assertTrue(e.getMessage().contains("JAPC descriptor with enum type required for field mode"), e.getMessage());
         }
         assertThrows(CodecException.class, () -> LVDataDecoder.decode(ByteBuffer.wrap(data), desc));
@@ -96,6 +98,22 @@ class LVEnumTest {
     @Test
     void enumValueOutOfRangeFails() throws CodecException {
         assertThrows(CodecException.class, () -> decodeData(new byte[]{0, 3}, describedEnum(), TestDescriptors.simple(MODE)));
+    }
+
+    @Test
+    void descriptorIsRequestedForEnumDataOnly() throws CodecException {
+        AtomicInteger calls = new AtomicInteger();
+        Supplier<ValueDescriptor> descriptor = () -> {
+            calls.incrementAndGet();
+            return TestDescriptors.simple(MODE);
+        };
+
+        LVTypeDescriptor number = new LVTypeDescriptor(LVType.INT_32, "n");
+        LVDataDecoder.decode(ByteBuffer.wrap(new byte[]{0, 0, 0, 7}), number, descriptor);
+        assertEquals(0, calls.get());
+
+        LVDataDecoder.decode(ByteBuffer.wrap(new byte[]{0, 1}), describedEnum(), descriptor);
+        assertEquals(1, calls.get());
     }
 
     @Test

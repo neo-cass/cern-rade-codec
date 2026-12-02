@@ -15,7 +15,10 @@ import cern.rade.services.common.containers.labview.LVType;
 import cern.rade.services.common.containers.labview.LVTypeDescriptor;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static cern.rade.services.codec.labview.LVTestSupport.decodeData;
 import static cern.rade.services.codec.labview.LVTestSupport.decodeTypeDescriptor;
@@ -115,6 +118,27 @@ class LVPropertyTest {
 
         // and the descriptor is not looked at: the one of another property is fine
         assertEquals(42, roundTrip("Setting", map, japcDescriptor()).castAsMap().get("count").getInt());
+    }
+
+    @Test
+    void descriptorIsRequestedOnceForAllEnumFieldsAndNotWithoutEnums() throws CodecException {
+        AtomicInteger calls = new AtomicInteger();
+        Supplier<ValueDescriptor> descriptor = () -> {
+            calls.incrementAndGet();
+            return japcDescriptor();
+        };
+
+        MapParameterValue withEnums = property();
+        LVClusterDescriptor desc = lvDescriptor(withEnums);
+        LVDataDecoder.decode(ByteBuffer.wrap(LVDataEncoder.encode(withEnums, desc)), desc, descriptor);
+        assertEquals(1, calls.get());
+
+        calls.set(0);
+        MapParameterValue withoutEnums = MapParameterValueFactory.newMapParameterValue();
+        withoutEnums.put("count", simple(42));
+        LVClusterDescriptor plain = lvDescriptor(withoutEnums);
+        LVDataDecoder.decode(ByteBuffer.wrap(LVDataEncoder.encode(withoutEnums, plain)), plain, descriptor);
+        assertEquals(0, calls.get());
     }
 
     @Test
