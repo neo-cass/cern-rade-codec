@@ -41,7 +41,7 @@ class LVDiscreteFunctionTest {
 
     @Test
     void discreteFunctionTypeDescriptorIsPatched2dDoubleArray() throws CodecException {
-        LVTypeDescriptor desc = LVTypeEncoder.describe("fn", simple(df(new double[]{0, 1, 2}, new double[]{10, 20, 30})));
+        LVTypeDescriptor desc = LVTypeEncoder.describe("fn", simple(df(new double[]{0, 1, 2}, new double[]{10, 20, 30})), () -> null);
         byte[] td = LVTypeEncoder.encodeTypeDescriptorBytes(desc);
         assertEquals(TypeLookup.getLVDiscreteFunctionTypeCode(), td[3]);
 
@@ -138,7 +138,7 @@ class LVDiscreteFunctionTest {
 
     @Test
     void discreteFunctionListTypeDescriptorIsArrayOfOneElementCluster() throws CodecException {
-        LVTypeDescriptor desc = LVTypeEncoder.describe("fns", simple(sampleList()));
+        LVTypeDescriptor desc = LVTypeEncoder.describe("fns", simple(sampleList()), () -> null);
         byte[] td = LVTypeEncoder.encodeTypeDescriptorBytes(desc);
 
         LVArrayDescriptor array = assertInstanceOf(LVArrayDescriptor.class, decodeTypeDescriptor(td));

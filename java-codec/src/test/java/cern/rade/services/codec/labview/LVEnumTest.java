@@ -1,12 +1,15 @@
 package cern.rade.services.codec.labview;
 
+import cern.japc.core.factory.MapParameterValueFactory;
 import cern.japc.core.factory.SimpleParameterValueFactory;
 import cern.japc.value.EnumItem;
+import cern.japc.value.MapParameterValue;
 import cern.japc.value.SimpleParameterValue;
 import cern.japc.value.ValueDescriptor;
 import cern.japc.value.ValueType;
 import cern.rade.services.codec.CodecException;
 import cern.rade.services.common.containers.labview.LVArrayDescriptor;
+import cern.rade.services.common.containers.labview.LVClusterDescriptor;
 import cern.rade.services.common.containers.labview.LVEnumDescriptor;
 import cern.rade.services.common.containers.labview.LVType;
 import cern.rade.services.common.containers.labview.LVTypeDescriptor;
@@ -26,7 +29,7 @@ class LVEnumTest {
     private static final TestEnumType MODE = TestEnumType.mode();
 
     private static LVEnumDescriptor describedEnum() throws CodecException {
-        return assertInstanceOf(LVEnumDescriptor.class, LVTypeEncoder.describe("mode", simple(MODE.valueOf(5))));
+        return assertInstanceOf(LVEnumDescriptor.class, LVTypeEncoder.describe("mode", simple(MODE.valueOf(5)), () -> null));
     }
 
     @Test
@@ -135,7 +138,7 @@ class LVEnumTest {
         EnumItem[] items = {MODE.valueOf(5), MODE.valueOf(1), MODE.valueOf(10), MODE.valueOf(10), MODE.valueOf(5), MODE.valueOf(1)};
         SimpleParameterValue value = SimpleParameterValueFactory.newSimpleParameterValue(items, new int[]{2, 3});
 
-        LVArrayDescriptor desc = assertInstanceOf(LVArrayDescriptor.class, LVTypeEncoder.describe("grid", value));
+        LVArrayDescriptor desc = assertInstanceOf(LVArrayDescriptor.class, LVTypeEncoder.describe("grid", value, () -> null));
         assertEquals(2, desc.getDimension());
         assertEquals(LVType.ENUM_16, desc.getElemDescriptor().getType());
 
@@ -150,22 +153,47 @@ class LVEnumTest {
     @Test
     void enumArrayDataIsDimensionsThenPositions() throws CodecException {
         SimpleParameterValue value = simple(new EnumItem[]{MODE.valueOf(10), MODE.valueOf(1)});
-        byte[] data = LVDataEncoder.encode(value, LVTypeEncoder.describe("modes", value));
+        byte[] data = LVDataEncoder.encode(value, LVTypeEncoder.describe("modes", value, () -> null));
         assertArrayEquals(new byte[]{0, 0, 0, 2, 0, 2, 0, 0}, data);
     }
 
     @Test
     void enumArrayWithoutJapcEnumTypeFailsNamingTheArray() throws CodecException {
         SimpleParameterValue value = simple(new EnumItem[]{MODE.valueOf(10)});
-        LVTypeDescriptor desc = LVTypeEncoder.describe("modes", value);
+        LVTypeDescriptor desc = LVTypeEncoder.describe("modes", value, () -> null);
         byte[] data = LVDataEncoder.encode(value, desc);
         CodecException e = assertThrows(CodecException.class, () -> decodeData(data, desc, null));
         assertTrue(e.getMessage().contains("JAPC descriptor with enum type required for field modes"), e.getMessage());
     }
 
     @Test
-    void emptyEnumArrayCannotBeDescribed() {
-        CodecException e = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("modes", simple(new EnumItem[0])));
+    void emptyEnumArrayWithoutJapcEnumTypeCannotBeDescribed() {
+        CodecException e = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("modes", simple(new EnumItem[0]), () -> null));
         assertTrue(e.getMessage().contains("modes"), e.getMessage());
+    }
+
+    @Test
+    void emptyEnumArrayIsDescribedFromTheJapcDescriptor() throws CodecException {
+        byte[] described = LVTypeEncoder.encodeTypeDescriptorBytes(
+                LVTypeEncoder.describe("modes", simple(new EnumItem[0]), () -> TestDescriptors.simple(MODE)));
+        byte[] filled = LVTypeEncoder.encodeTypeDescriptorBytes(LVTypeEncoder.describe("modes", simple(new EnumItem[]{MODE.valueOf(1)}), () -> null));
+        assertArrayEquals(filled, described);
+    }
+
+    @Test
+    void emptyEnumArrayInAPropertyIsDescribedFromTheFieldDescriptor() throws CodecException {
+        MapParameterValue property = MapParameterValueFactory.newMapParameterValue();
+        property.put("modes", simple(new EnumItem[0]));
+        LVClusterDescriptor described = assertInstanceOf(LVClusterDescriptor.class,
+                LVTypeEncoder.describe("prop", property, () -> TestDescriptors.property("modes", TestDescriptors.simple(MODE))));
+        LVArrayDescriptor array = assertInstanceOf(LVArrayDescriptor.class, described.getFieldDescriptors()[0]);
+        assertArrayEquals(new String[]{"OFF", "ON", "STANDBY"}, assertInstanceOf(LVEnumDescriptor.class, array.getElemDescriptor()).getItems());
+    }
+
+    @Test
+    void nonEmptyEnumArrayDoesNotReadTheJapcDescriptor() throws CodecException {
+        LVTypeEncoder.describe("modes", simple(new EnumItem[]{MODE.valueOf(1)}), () -> {
+            throw new AssertionError("the JAPC descriptor is not needed");
+        });
     }
 }

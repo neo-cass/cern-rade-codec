@@ -61,7 +61,7 @@ class LVPropertyTest {
 
     /** The descriptor of the property as LabVIEW would define it: the fields u8 and u32 are unsigned. */
     private static LVClusterDescriptor lvDescriptor(MapParameterValue map) throws CodecException {
-        LVClusterDescriptor described = (LVClusterDescriptor) LVTypeEncoder.describe("Setting", map);
+        LVClusterDescriptor described = (LVClusterDescriptor) LVTypeEncoder.describe("Setting", map, () -> null);
         LVTypeDescriptor[] fields = described.getFieldDescriptors().clone();
         for (int i = 0; i < fields.length; i++) {
             switch (fields[i].getName()) {

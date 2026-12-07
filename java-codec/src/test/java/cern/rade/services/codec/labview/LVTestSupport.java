@@ -24,7 +24,7 @@ final class LVTestSupport {
      * @param descriptor the JAPC descriptor given to the decoder, may be null
      */
     static ParameterValue roundTrip(String name, ParameterValue value, ValueDescriptor descriptor) throws CodecException {
-        return roundTrip(LVTypeEncoder.describe(name, value), value, descriptor);
+        return roundTrip(LVTypeEncoder.describe(name, value, () -> descriptor), value, descriptor);
     }
 
     /**

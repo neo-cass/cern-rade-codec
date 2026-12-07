@@ -34,7 +34,7 @@ class LVUnsupportedJapcTypesTest {
     }
 
     private static void assertNotRepresentable(ParameterValue value) {
-        CodecException describe = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("v", value));
+        CodecException describe = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("v", value, () -> null));
         assertTrue(describe.getMessage().contains("not representable in LabVIEW"), describe.getMessage());
         CodecException encode = assertThrows(CodecException.class, () -> LVDataEncoder.encode(value, ANY_DESCRIPTOR));
         assertTrue(encode.getMessage().contains("not representable in LabVIEW"), encode.getMessage());

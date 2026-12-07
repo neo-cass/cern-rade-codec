@@ -76,9 +76,9 @@ class LVBasicTypesTest {
 
     @Test
     void dataIsBigEndianWithDimensionsFirst() throws CodecException {
-        assertArrayEquals(hex("00000102"), LVDataEncoder.encode(simple(258), LVTypeEncoder.describe("v", simple(1))));
-        assertArrayEquals(hex("00000002 00000001 00000002"), LVDataEncoder.encode(simple(new int[]{1, 2}), LVTypeEncoder.describe("v", simple(new int[0]))));
-        assertArrayEquals(hex("00000002 00000001 41 00000000"), LVDataEncoder.encode(simple(new String[]{"A", ""}), LVTypeEncoder.describe("v", simple(new String[0]))));
+        assertArrayEquals(hex("00000102"), LVDataEncoder.encode(simple(258), LVTypeEncoder.describe("v", simple(1), () -> null)));
+        assertArrayEquals(hex("00000002 00000001 00000002"), LVDataEncoder.encode(simple(new int[]{1, 2}), LVTypeEncoder.describe("v", simple(new int[0]), () -> null)));
+        assertArrayEquals(hex("00000002 00000001 41 00000000"), LVDataEncoder.encode(simple(new String[]{"A", ""}), LVTypeEncoder.describe("v", simple(new String[0]), () -> null)));
     }
 
     @Test

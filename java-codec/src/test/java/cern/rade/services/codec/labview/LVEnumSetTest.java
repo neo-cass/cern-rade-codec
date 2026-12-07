@@ -1,9 +1,11 @@
 package cern.rade.services.codec.labview;
 
+import cern.japc.core.factory.MapParameterValueFactory;
 import cern.japc.core.factory.SimpleParameterValueFactory;
 import cern.japc.value.EnumItem;
 import cern.japc.value.EnumItemSet;
 import cern.japc.value.MapDescriptor;
+import cern.japc.value.MapParameterValue;
 import cern.japc.value.SimpleParameterValue;
 import cern.japc.value.ValueDescriptor;
 import cern.japc.value.ValueType;
@@ -50,7 +52,7 @@ class LVEnumSetTest {
 
     @Test
     void enumSetDescriptorHasAllItemsOrderedByCode() throws CodecException {
-        LVEnumSetDescriptor desc = assertInstanceOf(LVEnumSetDescriptor.class, LVTypeEncoder.describe("flags", simple(set("READY"))));
+        LVEnumSetDescriptor desc = assertInstanceOf(LVEnumSetDescriptor.class, LVTypeEncoder.describe("flags", simple(set("READY")), () -> null));
         assertEquals(LVType.ENUM_SET, desc.getType());
         assertEquals("flags", desc.getName());
         // BUSY = 1, FAULT = 2, READY = 4
@@ -110,7 +112,7 @@ class LVEnumSetTest {
 
     @Test
     void enumSetDataIsOneByteForEachItem() throws CodecException {
-        LVTypeDescriptor desc = LVTypeEncoder.describe("flags", simple(set("READY")));
+        LVTypeDescriptor desc = LVTypeEncoder.describe("flags", simple(set("READY")), () -> null);
         assertArrayEquals(new byte[]{1, 0, 1}, LVDataEncoder.encode(simple(set("READY", "BUSY")), desc));
         assertArrayEquals(new byte[]{0, 0, 0}, LVDataEncoder.encode(simple(set()), desc));
     }
@@ -166,7 +168,7 @@ class LVEnumSetTest {
     @Test
     void enumSetArrayTypeDescriptorIsAnArrayOfEnumSets() throws CodecException {
         SimpleParameterValue value = simple(new EnumItemSet[]{set("READY"), set("BUSY", "FAULT")});
-        LVArrayDescriptor array = assertInstanceOf(LVArrayDescriptor.class, LVTypeEncoder.describe("flags", value));
+        LVArrayDescriptor array = assertInstanceOf(LVArrayDescriptor.class, LVTypeEncoder.describe("flags", value, () -> null));
         assertEquals(1, array.getDimension());
         assertEquals(LVType.ENUM_SET, array.getElemDescriptor().getType());
         byte[] td = LVTypeEncoder.encodeTypeDescriptorBytes(array);
@@ -187,7 +189,7 @@ class LVEnumSetTest {
     @Test
     void enumSetArrayDataIsDimensionsThenTheSets() throws CodecException {
         SimpleParameterValue value = simple(new EnumItemSet[]{set("READY"), set("BUSY")});
-        byte[] data = LVDataEncoder.encode(value, LVTypeEncoder.describe("flags", value));
+        byte[] data = LVDataEncoder.encode(value, LVTypeEncoder.describe("flags", value, () -> null));
         assertArrayEquals(hex("00000002 000001 010000"), data);
     }
 
@@ -195,7 +197,7 @@ class LVEnumSetTest {
     void enumSetArray2DRoundTrip() throws CodecException {
         EnumItemSet[] sets = {set("READY"), set(), set("BUSY"), set("FAULT", "READY"), set("BUSY", "FAULT"), set("BUSY")};
         SimpleParameterValue value = SimpleParameterValueFactory.newSimpleParameterValue(sets, new int[]{3, 2});
-        LVArrayDescriptor desc = assertInstanceOf(LVArrayDescriptor.class, LVTypeEncoder.describe("grid", value));
+        LVArrayDescriptor desc = assertInstanceOf(LVArrayDescriptor.class, LVTypeEncoder.describe("grid", value, () -> null));
         assertEquals(2, desc.getDimension());
 
         SimpleParameterValue decoded = roundTrip("grid", value, TestDescriptors.simple(FLAGS)).castAsSimple();
@@ -206,9 +208,36 @@ class LVEnumSetTest {
     }
 
     @Test
-    void emptyEnumSetArrayCannotBeDescribed() {
-        CodecException e = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("flags", simple(new EnumItemSet[0])));
+    void emptyEnumSetArrayWithoutJapcEnumTypeCannotBeDescribed() {
+        CodecException e = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("flags", simple(new EnumItemSet[0]), () -> null));
         assertTrue(e.getMessage().contains("flags"), e.getMessage());
+    }
+
+    @Test
+    void emptyEnumSetArray2DIsDescribedFromTheJapcDescriptor() throws CodecException {
+        SimpleParameterValue empty = SimpleParameterValueFactory.newSimpleParameterValue(new EnumItemSet[0], new int[]{0, 0});
+        LVTypeDescriptor described = LVTypeEncoder.describe("grid", empty, () -> TestDescriptors.simple(FLAGS));
+        SimpleParameterValue filled = SimpleParameterValueFactory.newSimpleParameterValue(new EnumItemSet[]{set("READY")}, new int[]{1, 1});
+        assertArrayEquals(LVTypeEncoder.encodeTypeDescriptorBytes(LVTypeEncoder.describe("grid", filled, () -> null)),
+                LVTypeEncoder.encodeTypeDescriptorBytes(described));
+        assertAllItems(assertInstanceOf(LVArrayDescriptor.class, described).getElemDescriptor(), "");
+    }
+
+    @Test
+    void emptyEnumSetArrayInAPropertyIsDescribedFromTheFieldDescriptor() throws CodecException {
+        MapParameterValue property = MapParameterValueFactory.newMapParameterValue();
+        property.put("flagsList", simple(new EnumItemSet[0]));
+        LVClusterDescriptor described = assertInstanceOf(LVClusterDescriptor.class,
+                LVTypeEncoder.describe("prop", property, () -> TestDescriptors.property("flagsList", TestDescriptors.simple(FLAGS))));
+        LVArrayDescriptor array = assertInstanceOf(LVArrayDescriptor.class, described.getFieldDescriptors()[0]);
+        assertAllItems(array.getElemDescriptor(), "");
+    }
+
+    @Test
+    void nonEmptyEnumSetArrayDoesNotReadTheJapcDescriptor() throws CodecException {
+        LVTypeEncoder.describe("flags", simple(new EnumItemSet[]{set("READY")}), () -> {
+            throw new AssertionError("the JAPC descriptor is not needed");
+        });
     }
 
     private static LVEnumSetDescriptor emptyEnumSet(String name) {
@@ -274,7 +303,7 @@ class LVEnumSetTest {
     @Test
     void completedTypeDescriptorIsTheOneDescribeBuilds() throws CodecException {
         LVTypeDescriptor completed = LVTypeEncoder.completeEnumSets(emptyEnumSet("flags"), () -> TestDescriptors.simple(FLAGS));
-        assertArrayEquals(LVTypeEncoder.encodeTypeDescriptorBytes(LVTypeEncoder.describe("flags", simple(set("READY")))),
+        assertArrayEquals(LVTypeEncoder.encodeTypeDescriptorBytes(LVTypeEncoder.describe("flags", simple(set("READY")), () -> null)),
                 LVTypeEncoder.encodeTypeDescriptorBytes(completed));
     }
 

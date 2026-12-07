@@ -47,27 +47,34 @@ public final class LVTypeEncoder {
     }
 
     /**
-     * Builds the LV type descriptor matching a JAPC value.
+     * Builds the LV type descriptor matching a JAPC value. The enum type of an enum or enum set array comes from its
+     * first element, so for an empty array it comes from the JAPC descriptor: the LV type depends on the parameter,
+     * not on the data.
      *
-     * @param name  the LV label of the descriptor
-     * @param value a JAPC map (described as a cluster) or simple value
+     * @param name           the LV label of the descriptor
+     * @param value          a JAPC map (described as a cluster) or simple value
+     * @param japcDescriptor gives the JAPC descriptor of the parameter: the descriptor of the property if the value is
+     *                       a map, otherwise the one of the field. Only called if the value gives no enum type, and at
+     *                       most once; may give null.
      * @throws CodecException if the value is not representable in LabVIEW (OBJECT values, UNDEFINED values), or is an
-     *                        empty array of enums or enum sets (the enum type is unknown)
+     *                        empty array of enums or enum sets and the JAPC descriptor has no enum type for it
      */
-    public static LVTypeDescriptor describe(String name, ParameterValue value) throws CodecException {
+    public static LVTypeDescriptor describe(String name, ParameterValue value, Supplier<ValueDescriptor> japcDescriptor) throws CodecException {
+        Supplier<ValueDescriptor> once = LVDataDecoder.once(japcDescriptor);
         if (Type.MAP.equals(value.getType())) {
             MapParameterValue map = value.castAsMap();
             String[] names = map.getNames();
             LVTypeDescriptor[] fields = new LVTypeDescriptor[names.length];
             for (int i = 0; i < names.length; i++) {
-                fields[i] = describe(names[i], map.get(names[i]));
+                String fieldName = names[i];
+                fields[i] = describeSimple(fieldName, JapcValues.asSimple(map.get(fieldName)), () -> EnumTypes.fieldDescriptor(once.get(), fieldName));
             }
             return new LVClusterDescriptor(name, fields);
         }
-        return describeSimple(name, JapcValues.asSimple(value));
+        return describeSimple(name, JapcValues.asSimple(value), once);
     }
 
-    private static LVTypeDescriptor describeSimple(String name, SimpleParameterValue value) throws CodecException {
+    private static LVTypeDescriptor describeSimple(String name, SimpleParameterValue value, Supplier<ValueDescriptor> fieldDescriptor) throws CodecException {
         ValueType type = JapcValues.valueTypeOf(value);
         if (ValueType.DISCRETE_FUNCTION_LIST.equals(type)) {
             return LVArrays.describeDiscreteFunctionList(name);
@@ -78,7 +85,7 @@ public final class LVTypeEncoder {
         if (ValueType.ENUM.equals(elementType) || ValueType.ENUM_SET.equals(elementType)) {
             enumType = JapcValues.enumTypeOf(value);
             if (enumType == null) {
-                throw new CodecException("Cannot describe the empty " + type + " '" + name + "': the enum type is unknown");
+                enumType = EnumTypes.require(EnumTypes.singleDescriptor(fieldDescriptor.get()), name);
             }
         }
         if (!array) {

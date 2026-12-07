@@ -137,12 +137,12 @@ class LVNumberTest {
 
     @Test
     void descriptionOfJapcNumbersIsSigned() throws CodecException {
-        assertEquals(LVType.INT_8, LVTypeEncoder.describe("n", simple((byte) 1)).getType());
-        assertEquals(LVType.INT_16, LVTypeEncoder.describe("n", simple((short) 1)).getType());
-        assertEquals(LVType.INT_32, LVTypeEncoder.describe("n", simple(1)).getType());
-        assertEquals(LVType.INT_64, LVTypeEncoder.describe("n", simple(1L)).getType());
-        assertEquals(LVType.SGL, LVTypeEncoder.describe("n", simple(1f)).getType());
-        assertEquals(LVType.DBL, LVTypeEncoder.describe("n", simple(1d)).getType());
+        assertEquals(LVType.INT_8, LVTypeEncoder.describe("n", simple((byte) 1), () -> null).getType());
+        assertEquals(LVType.INT_16, LVTypeEncoder.describe("n", simple((short) 1), () -> null).getType());
+        assertEquals(LVType.INT_32, LVTypeEncoder.describe("n", simple(1), () -> null).getType());
+        assertEquals(LVType.INT_64, LVTypeEncoder.describe("n", simple(1L), () -> null).getType());
+        assertEquals(LVType.SGL, LVTypeEncoder.describe("n", simple(1f), () -> null).getType());
+        assertEquals(LVType.DBL, LVTypeEncoder.describe("n", simple(1d), () -> null).getType());
     }
 
     @Test
