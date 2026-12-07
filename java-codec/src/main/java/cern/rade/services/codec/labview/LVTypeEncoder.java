@@ -5,6 +5,7 @@ import cern.japc.value.MapParameterValue;
 import cern.japc.value.ParameterValue;
 import cern.japc.value.SimpleParameterValue;
 import cern.japc.value.Type;
+import cern.japc.value.ValueDescriptor;
 import cern.japc.value.ValueType;
 import cern.rade.services.codec.CodecException;
 import cern.rade.services.common.containers.TypeLookup;
@@ -19,6 +20,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.function.Supplier;
 
 /**
  * Builds LabVIEW type descriptors ({@link LVTypeDescriptor}) for JAPC values and flattens them as LabVIEW does (see the
@@ -33,7 +35,8 @@ import java.util.Arrays;
  *   <li>enum set: a cluster of BOOL, one per item, labelled with the item name, type code 0x61 instead of 0x50.</li>
  * </ul>
  * A discrete function list is an array of clusters of one discrete function, and an enum set array an array of enum
- * sets: they are regular LV arrays (code 0x40).
+ * sets: they are regular LV arrays (code 0x40). An enum set without any BOOL, which a client can send in a request
+ * descriptor, stands for all the items of the JAPC enum type: see {@link #completeEnumSets}.
  * <p>
  * Enums are described with the symbols of the JAPC enum items ordered by JAPC code, the LV value is the position in
  * that list. JAPC numbers are described with the signed LV type of the same size (unsigned types are only used by
@@ -100,6 +103,49 @@ public final class LVTypeEncoder {
         }
         LVType lvType = TypeLookup.findLVType(elementType).orElseThrow(() -> JapcValues.notRepresentable(elementType));
         return new LVTypeDescriptor(lvType, label);
+    }
+
+    /**
+     * Replaces each enum set without items, at any depth, by an enum set of all the items of the JAPC enum type of its
+     * field, ordered by JAPC code as {@link #describe} does. The items come from the JAPC descriptor, as an empty array
+     * of enum sets carries no enum type.
+     *
+     * @param descriptor     the LV type descriptor, a cluster for a property or the descriptor of a single field
+     * @param japcDescriptor gives the JAPC descriptor of the parameter: the descriptor of the property if the LV
+     *                       descriptor is a cluster, otherwise the one of the field. Only called if there is an empty
+     *                       enum set, and at most once; may give null.
+     * @return the completed descriptor, {@code descriptor} itself if it has no empty enum set.
+     * @throws CodecException if the JAPC descriptor has no enum type for an empty enum set
+     */
+    public static LVTypeDescriptor completeEnumSets(LVTypeDescriptor descriptor, Supplier<ValueDescriptor> japcDescriptor) throws CodecException {
+        return completeEnumSets(descriptor, LVDataDecoder.once(japcDescriptor), descriptor.getName());
+    }
+
+    /**
+     * @param japcDescriptor the JAPC descriptor of the field, or of the property if the descriptor is a cluster
+     * @param fieldName      the LV label of the field holding the descriptor, for the error message: array elements have none
+     */
+    private static LVTypeDescriptor completeEnumSets(LVTypeDescriptor desc, Supplier<ValueDescriptor> japcDescriptor, String fieldName) throws CodecException {
+        if (desc instanceof LVEnumSetDescriptor enumSet && enumSet.size() == 0) {
+            EnumType enumType = EnumTypes.require(EnumTypes.singleDescriptor(japcDescriptor.get()), fieldName);
+            return new LVEnumSetDescriptor(enumSet.getName(), EnumTypes.symbolsByCode(enumType));
+        }
+        if (desc instanceof LVArrayDescriptor array) {
+            LVTypeDescriptor element = completeEnumSets(array.getElemDescriptor(), japcDescriptor, fieldName);
+            return element == array.getElemDescriptor() ? array : new LVArrayDescriptor(array.getName(), array.getDimension(), element);
+        }
+        if (desc instanceof LVClusterDescriptor cluster) {
+            LVTypeDescriptor[] fields = cluster.getFieldDescriptors();
+            LVTypeDescriptor[] completed = new LVTypeDescriptor[fields.length];
+            boolean changed = false;
+            for (int i = 0; i < fields.length; i++) {
+                String name = fields[i].getName();
+                completed[i] = completeEnumSets(fields[i], () -> EnumTypes.fieldDescriptor(japcDescriptor.get(), name), name);
+                changed |= completed[i] != fields[i];
+            }
+            return changed ? new LVClusterDescriptor(cluster.getName(), completed) : cluster;
+        }
+        return desc;
     }
 
     /**

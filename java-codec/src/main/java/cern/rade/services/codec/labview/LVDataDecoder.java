@@ -89,7 +89,7 @@ public final class LVDataDecoder {
     }
 
     /** Several enum fields of a property share one lookup, which can be a JAPC call. Not thread safe: decoding is not. */
-    private static Supplier<ValueDescriptor> once(Supplier<ValueDescriptor> supplier) {
+    static Supplier<ValueDescriptor> once(Supplier<ValueDescriptor> supplier) {
         return new Supplier<>() {
             private boolean done;
             private ValueDescriptor value;

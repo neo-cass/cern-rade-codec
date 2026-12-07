@@ -13,7 +13,8 @@ import java.util.Set;
  * Decodes flattened LabVIEW type descriptors, see {@link LVTypeEncoder} for the format. Besides the LabVIEW types it
  * decodes the two marked layouts: a discrete function (2D array of DBL, type code 0x60) as
  * {@link LVType#DISCRETE_FUNCTION}, and an enum set (cluster of labelled BOOL, type code 0x61) as an
- * {@link LVEnumSetDescriptor}.
+ * {@link LVEnumSetDescriptor}. An enum set without any BOOL stands for all the items of the JAPC enum type, see
+ * {@link LVTypeEncoder#completeEnumSets}.
  */
 public final class LVTypeDecoder {
     private LVTypeDecoder() {
@@ -86,9 +87,6 @@ public final class LVTypeDecoder {
     private static LVEnumSetDescriptor decodeEnumSet(ByteBuffer buffer) throws BufferUnderflowException, CodecException {
         LVClusterDescriptor cluster = decodeCluster(buffer);
         LVTypeDescriptor[] elements = cluster.getFieldDescriptors();
-        if (elements.length == 0) {
-            throw new CodecException("Enum set '" + cluster.getName() + "' has no item");
-        }
         String[] items = new String[elements.length];
         Set<String> labels = new HashSet<>();
         for (int i = 0; i < items.length; i++) {

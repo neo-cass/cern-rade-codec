@@ -210,7 +210,8 @@ final class LVElements {
     /**
      * A JAPC enum item set is a cluster of booleans labelled with the symbols of the items: true if the set contains
      * the item. When decoding, the cluster may hold a subset of the items of the JAPC enum type (the missing ones are
-     * not in the set) but all its labels must be items of the JAPC enum type.
+     * not in the set, so a cluster without items is the empty set and has no data) but all its labels must be items of
+     * the JAPC enum type.
      */
     private static final class EnumSetElement extends TypedElement<EnumItemSet> {
         private final LVEnumSetDescriptor desc;

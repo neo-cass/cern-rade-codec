@@ -3,7 +3,9 @@ package cern.rade.services.codec.labview;
 import cern.japc.core.factory.SimpleParameterValueFactory;
 import cern.japc.value.EnumItem;
 import cern.japc.value.EnumItemSet;
+import cern.japc.value.MapDescriptor;
 import cern.japc.value.SimpleParameterValue;
+import cern.japc.value.ValueDescriptor;
 import cern.japc.value.ValueType;
 import cern.japc.value.factory.DomainValueFactory;
 import cern.rade.services.codec.CodecException;
@@ -14,6 +16,9 @@ import cern.rade.services.common.containers.labview.LVEnumSetDescriptor;
 import cern.rade.services.common.containers.labview.LVType;
 import cern.rade.services.common.containers.labview.LVTypeDescriptor;
 import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static cern.rade.services.codec.labview.LVTestSupport.decodeData;
 import static cern.rade.services.codec.labview.LVTestSupport.decodeTypeDescriptor;
@@ -88,10 +93,19 @@ class LVEnumSetTest {
     void enumSetTypeDescriptorWithoutLabelDuplicatedLabelOrItemFails() throws CodecException {
         byte[] unlabelled = markedAsEnumSet(clusterBytes(new LVTypeDescriptor(LVType.BOOL, "a"), new LVTypeDescriptor(LVType.BOOL, "")));
         byte[] duplicated = markedAsEnumSet(clusterBytes(new LVTypeDescriptor(LVType.BOOL, "a"), new LVTypeDescriptor(LVType.BOOL, "a")));
-        byte[] empty = markedAsEnumSet(clusterBytes());
         assertThrows(CodecException.class, () -> decodeTypeDescriptor(unlabelled));
         assertThrows(CodecException.class, () -> decodeTypeDescriptor(duplicated));
-        assertThrows(CodecException.class, () -> decodeTypeDescriptor(empty));
+    }
+
+    @Test
+    void enumSetTypeDescriptorWithoutElementIsDecoded() throws CodecException {
+        byte[] empty = markedAsEnumSet(clusterBytes());
+        assertArrayEquals(hex("0006 0061 0000"), empty);
+        LVEnumSetDescriptor decoded = assertInstanceOf(LVEnumSetDescriptor.class, decodeTypeDescriptor(empty));
+        assertEquals(0, decoded.size());
+
+        byte[] labelled = LVTypeEncoder.encodeTypeDescriptorBytes(new LVEnumSetDescriptor("flags", new String[0]));
+        assertEquals("flags", decodeTypeDescriptor(labelled).getName());
     }
 
     @Test
@@ -195,5 +209,121 @@ class LVEnumSetTest {
     void emptyEnumSetArrayCannotBeDescribed() {
         CodecException e = assertThrows(CodecException.class, () -> LVTypeEncoder.describe("flags", simple(new EnumItemSet[0])));
         assertTrue(e.getMessage().contains("flags"), e.getMessage());
+    }
+
+    private static LVEnumSetDescriptor emptyEnumSet(String name) {
+        return new LVEnumSetDescriptor(name, new String[0]);
+    }
+
+    private static void assertAllItems(LVTypeDescriptor desc, String name) {
+        LVEnumSetDescriptor enumSet = assertInstanceOf(LVEnumSetDescriptor.class, desc);
+        assertEquals(name, enumSet.getName());
+        // BUSY = 1, FAULT = 2, READY = 4
+        assertArrayEquals(new String[]{"BUSY", "FAULT", "READY"}, enumSet.getItems());
+    }
+
+    @Test
+    void emptyEnumSetIsCompletedWithAllTheItemsOrderedByCode() throws CodecException {
+        assertAllItems(LVTypeEncoder.completeEnumSets(emptyEnumSet("flags"), () -> TestDescriptors.simple(FLAGS)), "flags");
+    }
+
+    @Test
+    void emptyEnumSetsInAPropertyAreCompletedFromTheDescriptorOfTheirField() throws CodecException {
+        LVEnumSetDescriptor readyOnly = new LVEnumSetDescriptor("other", new String[]{"READY"});
+        LVTypeDescriptor count = new LVTypeDescriptor(LVType.DBL, "count");
+        LVClusterDescriptor property = new LVClusterDescriptor("Setting", new LVTypeDescriptor[]{emptyEnumSet("flags"), count, readyOnly});
+        MapDescriptor japc = TestDescriptors.property("flags", TestDescriptors.simple(FLAGS), "other", TestDescriptors.simple(FLAGS));
+
+        LVClusterDescriptor completed = assertInstanceOf(LVClusterDescriptor.class, LVTypeEncoder.completeEnumSets(property, () -> japc));
+
+        assertEquals("Setting", completed.getName());
+        assertAllItems(completed.getFieldDescriptors()[0], "flags");
+        assertSame(count, completed.getFieldDescriptors()[1]);
+        assertSame(readyOnly, completed.getFieldDescriptors()[2]);
+    }
+
+    @Test
+    void emptyEnumSetArraysAreCompletedAndEncodeTheirSets() throws CodecException {
+        LVArrayDescriptor list = assertInstanceOf(LVArrayDescriptor.class,
+                LVTypeEncoder.completeEnumSets(new LVArrayDescriptor("flagsList", 1, emptyEnumSet("")), () -> TestDescriptors.simple(FLAGS)));
+        assertEquals(1, list.getDimension());
+        assertEquals("flagsList", list.getName());
+        assertAllItems(list.getElemDescriptor(), "");
+        assertArrayEquals(hex("00000002 000001 010000"), LVDataEncoder.encode(simple(new EnumItemSet[]{set("READY"), set("BUSY")}), list));
+
+        LVArrayDescriptor grid = assertInstanceOf(LVArrayDescriptor.class,
+                LVTypeEncoder.completeEnumSets(new LVArrayDescriptor("grid", 2, emptyEnumSet("")), () -> TestDescriptors.simple(FLAGS)));
+        assertEquals(2, grid.getDimension());
+        assertAllItems(grid.getElemDescriptor(), "");
+
+        // the items come from the JAPC descriptor, an empty array carries no enum type
+        assertArrayEquals(hex("00000000"), LVDataEncoder.encode(simple(new EnumItemSet[0]), list));
+    }
+
+    @Test
+    void emptyEnumSetInAPropertyArrayIsCompleted() throws CodecException {
+        LVTypeDescriptor list = new LVArrayDescriptor("flagsList", 1, emptyEnumSet(""));
+        LVClusterDescriptor property = new LVClusterDescriptor("Setting", new LVTypeDescriptor[]{list});
+
+        LVClusterDescriptor completed = assertInstanceOf(LVClusterDescriptor.class,
+                LVTypeEncoder.completeEnumSets(property, () -> TestDescriptors.property("flagsList", TestDescriptors.simple(FLAGS))));
+
+        assertAllItems(((LVArrayDescriptor) completed.getFieldDescriptors()[0]).getElemDescriptor(), "");
+    }
+
+    @Test
+    void completedTypeDescriptorIsTheOneDescribeBuilds() throws CodecException {
+        LVTypeDescriptor completed = LVTypeEncoder.completeEnumSets(emptyEnumSet("flags"), () -> TestDescriptors.simple(FLAGS));
+        assertArrayEquals(LVTypeEncoder.encodeTypeDescriptorBytes(LVTypeEncoder.describe("flags", simple(set("READY")))),
+                LVTypeEncoder.encodeTypeDescriptorBytes(completed));
+    }
+
+    @Test
+    void descriptorWithoutEmptyEnumSetIsReturnedAsIsWithoutLookingAtTheJapcDescriptor() throws CodecException {
+        Supplier<ValueDescriptor> unused = () -> {
+            throw new AssertionError("the JAPC descriptor must not be read");
+        };
+        LVTypeDescriptor items = new LVEnumSetDescriptor("flags", new String[]{"READY"});
+        LVTypeDescriptor array = new LVArrayDescriptor("flagsList", 1, new LVEnumSetDescriptor("", new String[]{"BUSY"}));
+        LVTypeDescriptor property = new LVClusterDescriptor("Setting", new LVTypeDescriptor[]{items, array, new LVTypeDescriptor(LVType.DBL, "count")});
+
+        assertSame(items, LVTypeEncoder.completeEnumSets(items, unused));
+        assertSame(array, LVTypeEncoder.completeEnumSets(array, unused));
+        assertSame(property, LVTypeEncoder.completeEnumSets(property, unused));
+    }
+
+    @Test
+    void japcDescriptorIsReadOnceForAllTheEmptyEnumSets() throws CodecException {
+        AtomicInteger calls = new AtomicInteger();
+        LVClusterDescriptor property = new LVClusterDescriptor("Setting", new LVTypeDescriptor[]{emptyEnumSet("a"), emptyEnumSet("b")});
+
+        LVTypeEncoder.completeEnumSets(property, () -> {
+            calls.incrementAndGet();
+            return TestDescriptors.property("a", TestDescriptors.simple(FLAGS), "b", TestDescriptors.simple(FLAGS));
+        });
+
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void emptyEnumSetWithoutJapcEnumTypeFailsNamingTheField() {
+        LVClusterDescriptor property = new LVClusterDescriptor("Setting", new LVTypeDescriptor[]{emptyEnumSet("flags")});
+        for (ValueDescriptor missing : new ValueDescriptor[]{null, TestDescriptors.property(), TestDescriptors.property("flags", TestDescriptors.simple(null))}) {
+            CodecException e = assertThrows(CodecException.class, () -> LVTypeEncoder.completeEnumSets(property, () -> missing));
+            assertTrue(e.getMessage().contains("JAPC descriptor with enum type required for field flags"), e.getMessage());
+        }
+        assertThrows(CodecException.class, () -> LVTypeEncoder.completeEnumSets(emptyEnumSet("flags"), () -> null));
+    }
+
+    @Test
+    void emptyEnumSetOnSetIsTheEmptySetAndHoldsNoData() throws CodecException {
+        LVEnumSetDescriptor desc = emptyEnumSet("flags");
+        SimpleParameterValue decoded = decodeData(new byte[0], desc, TestDescriptors.simple(FLAGS)).castAsSimple();
+        assertEquals(ValueType.ENUM_SET, decoded.getValueType());
+        assertTrue(decoded.getEnumItemSet().isEmpty());
+        assertEquals(FLAGS, decoded.getEnumItemSet().getEnumType());
+
+        assertArrayEquals(new byte[0], LVDataEncoder.encode(simple(set()), desc));
+        assertThrows(CodecException.class, () -> LVDataEncoder.encode(simple(set("READY")), desc));
     }
 }
