@@ -13,13 +13,11 @@ import tools.jackson.dataformat.cbor.CBORParser;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.Arrays;
+import java.lang.reflect.Array;
 import java.util.function.Function;
 
 /**
- * Writes {@code byte[]}, {@code short[]}, {@code int[]}, {@code long[]}, {@code float[]} and {@code double[]} as RFC 8746
- * typed arrays: one tag over a little-endian byte string. Reads the same, and also a plain CBOR array of numbers.
- * Register on a CBOR mapper only: other formats have no tags.
+ * RFC 8746 typed arrays (tag over little-endian byte string) for primitive arrays; also reads plain arrays. CBOR mapper only.
  */
 final class TypedArrayModule extends SimpleModule {
     static final int TAG_SINT8 = 72;
@@ -152,22 +150,30 @@ final class TypedArrayModule extends SimpleModule {
     }
 
     private static long[] longs(JsonParser p) {
-        long[] out = new long[16];
-        int n = 0;
-        while (p.nextToken() != JsonToken.END_ARRAY) {
-            if (n == out.length) out = Arrays.copyOf(out, n * 2);
-            out[n++] = p.getLongValue();
-        }
-        return Arrays.copyOf(out, n);
+        return (long[]) readNumbers(p, long.class, (a, i) -> Array.setLong(a, i, p.getLongValue()));
     }
 
     private static double[] doubles(JsonParser p) {
-        double[] out = new double[16];
+        return (double[]) readNumbers(p, double.class, (a, i) -> Array.setDouble(a, i, p.getDoubleValue()));
+    }
+
+    private interface ElementSetter {
+        void set(Object array, int index);
+    }
+
+    private static Object readNumbers(JsonParser p, Class<?> component, ElementSetter setter) {
+        Object out = Array.newInstance(component, 16);
         int n = 0;
         while (p.nextToken() != JsonToken.END_ARRAY) {
-            if (n == out.length) out = Arrays.copyOf(out, n * 2);
-            out[n++] = p.getDoubleValue();
+            if (n == Array.getLength(out)) out = resize(out, n * 2);
+            setter.set(out, n++);
         }
-        return Arrays.copyOf(out, n);
+        return resize(out, n);
+    }
+
+    private static Object resize(Object array, int length) {
+        Object copy = Array.newInstance(array.getClass().getComponentType(), length);
+        System.arraycopy(array, 0, copy, 0, Math.min(length, Array.getLength(array)));
+        return copy;
     }
 }
