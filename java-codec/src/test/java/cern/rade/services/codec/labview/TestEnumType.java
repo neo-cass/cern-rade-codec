@@ -13,7 +13,7 @@ import java.util.Set;
 /**
  * Test only implementation of the public JAPC {@link EnumType} interface (the JAPC implementations are internal).
  */
-final class TestEnumType implements EnumType {
+public final class TestEnumType implements EnumType {
     private final String name;
     private final boolean applicableToEnumItemSet;
     private final Map<Long, TestEnumItem> itemsByCode = new LinkedHashMap<>();
@@ -28,7 +28,7 @@ final class TestEnumType implements EnumType {
     }
 
     /** An enum whose items are LV positions OFF=0 (code 1), ON=1 (code 5), STANDBY=2 (code 10). */
-    static TestEnumType mode() {
+    public static TestEnumType mode() {
         Map<String, Long> items = new LinkedHashMap<>();
         items.put("STANDBY", 10L);
         items.put("OFF", 1L);
@@ -37,7 +37,7 @@ final class TestEnumType implements EnumType {
     }
 
     /** An enum usable in an enum item set: the codes are the bit masks of the items, in non alphabetical order. */
-    static TestEnumType flags() {
+    public static TestEnumType flags() {
         Map<String, Long> items = new LinkedHashMap<>();
         items.put("READY", 4L);
         items.put("BUSY", 1L);
@@ -115,17 +115,17 @@ final class TestEnumType implements EnumType {
 
         @Override
         public SimpleValueMeaning getHighMeaning() {
-            return null;
+            return SimpleValueMeaning.NONE;
         }
 
         @Override
         public SimpleValueMeaning getLowMeaning() {
-            return null;
+            return SimpleValueMeaning.NONE;
         }
 
         @Override
         public SimpleValueMeaning getMeaning() {
-            return null;
+            return SimpleValueMeaning.NONE;
         }
 
         @Override
