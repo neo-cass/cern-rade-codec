@@ -16,7 +16,8 @@ dependencies {
     implementation ("cern.japc:japc-ext-remote:PRO")
     implementation ("cern.japc:japc-json:PRO")
     implementation("tools.jackson.core:jackson-databind:PRO")
-    implementation("tools.jackson.dataformat:jackson-dataformat-cbor:PRO")
+    // Pinned: CBNG has no PRO alias for it; keep in step with jackson-databind.
+    implementation("tools.jackson.dataformat:jackson-dataformat-cbor:3.2.2")
     implementation("com.fasterxml.jackson.core:jackson-annotations:PRO")
     implementation ("cern.cmw:cmw-data:PRO")
     implementation("org.apache.commons:commons-lang3:PRO")
