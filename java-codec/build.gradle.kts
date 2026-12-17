@@ -16,6 +16,7 @@ dependencies {
     implementation ("cern.japc:japc-ext-remote:PRO")
     implementation ("cern.japc:japc-json:PRO")
     implementation("tools.jackson.core:jackson-databind:PRO")
+    implementation("tools.jackson.dataformat:jackson-dataformat-cbor:PRO")
     implementation("com.fasterxml.jackson.core:jackson-annotations:PRO")
     implementation ("cern.cmw:cmw-data:PRO")
     implementation("org.apache.commons:commons-lang3:PRO")
