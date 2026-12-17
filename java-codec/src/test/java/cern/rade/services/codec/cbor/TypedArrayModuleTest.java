@@ -70,28 +70,24 @@ class TypedArrayModuleTest {
         assertThrows(CodecException.class, () -> CBORCodec.decode(cbor));
     }
 
-    @Test
-    void wrongTagIsRejected() throws Exception {
-        byte[] cbor = document("double_array_value", g -> {
-            g.writeTag(85);
-            g.writeBinary(new byte[8]);
-        });
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("malformedByteStrings")
+    void malformedByteStringIsRejected(String name, ValueWriter value) throws Exception {
+        byte[] cbor = document("double_array_value", value);
         assertThrows(CodecException.class, () -> CBORCodec.decode(cbor));
     }
 
-    @Test
-    void untaggedByteStringIsRejected() throws Exception {
-        byte[] cbor = document("double_array_value", g -> g.writeBinary(new byte[8]));
-        assertThrows(CodecException.class, () -> CBORCodec.decode(cbor));
-    }
-
-    @Test
-    void byteStringThatIsNotAWholeNumberOfElementsIsRejected() throws Exception {
-        byte[] cbor = document("double_array_value", g -> {
-            g.writeTag(86);
-            g.writeBinary(new byte[9]);
-        });
-        assertThrows(CodecException.class, () -> CBORCodec.decode(cbor));
+    static Stream<Arguments> malformedByteStrings() {
+        return Stream.of(
+                Arguments.of("wrong tag", (ValueWriter) g -> {
+                    g.writeTag(85);
+                    g.writeBinary(new byte[8]);
+                }),
+                Arguments.of("untagged byte string", (ValueWriter) g -> g.writeBinary(new byte[8])),
+                Arguments.of("not a whole number of elements", (ValueWriter) g -> {
+                    g.writeTag(86);
+                    g.writeBinary(new byte[9]);
+                }));
     }
 
     private interface ValueWriter {

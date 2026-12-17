@@ -124,7 +124,6 @@ class CBORCodecTest {
         assertEquals(JSONCodec.encode(value), JSON.writeValueAsString(tree));
     }
 
-    /** Maps and enum values have no equals: maps are compared member by member, enums by their toString. */
     private static void assertSameValue(ParameterValue expected, ParameterValue actual) throws CodecException {
         if (expected.getType() == Type.MAP) {
             MapParameterValue map = expected.castAsMap();
