@@ -13,7 +13,8 @@ import tools.jackson.dataformat.cbor.CBORParser;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.lang.reflect.Array;
+import java.util.stream.DoubleStream;
+import java.util.stream.LongStream;
 import java.util.function.Function;
 
 /**
@@ -150,30 +151,14 @@ final class TypedArrayModule extends SimpleModule {
     }
 
     private static long[] longs(JsonParser p) {
-        return (long[]) readNumbers(p, long.class, (a, i) -> Array.setLong(a, i, p.getLongValue()));
+        LongStream.Builder b = LongStream.builder();
+        while (p.nextToken() != JsonToken.END_ARRAY) b.add(p.getLongValue());
+        return b.build().toArray();
     }
 
     private static double[] doubles(JsonParser p) {
-        return (double[]) readNumbers(p, double.class, (a, i) -> Array.setDouble(a, i, p.getDoubleValue()));
-    }
-
-    private interface ElementSetter {
-        void set(Object array, int index);
-    }
-
-    private static Object readNumbers(JsonParser p, Class<?> component, ElementSetter setter) {
-        Object out = Array.newInstance(component, 16);
-        int n = 0;
-        while (p.nextToken() != JsonToken.END_ARRAY) {
-            if (n == Array.getLength(out)) out = resize(out, n * 2);
-            setter.set(out, n++);
-        }
-        return resize(out, n);
-    }
-
-    private static Object resize(Object array, int length) {
-        Object copy = Array.newInstance(array.getClass().getComponentType(), length);
-        System.arraycopy(array, 0, copy, 0, Math.min(length, Array.getLength(array)));
-        return copy;
+        DoubleStream.Builder b = DoubleStream.builder();
+        while (p.nextToken() != JsonToken.END_ARRAY) b.add(p.getDoubleValue());
+        return b.build().toArray();
     }
 }
